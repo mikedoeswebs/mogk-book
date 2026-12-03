@@ -4,7 +4,7 @@ import type { Booking, Session } from '@/lib/db/types';
 export const MILESTONES = [10, 25, 50];
 
 /**
- * Same rule as the lapsed-players list: a past, confirmed booking counts
+ * Same rule as the check-ins list (lib/admin/checkins.ts): a past, confirmed booking counts
  * unless the register marks the player as missed. A session we cancelled
  * never counts, even while its bookings are still active awaiting a refund.
  */

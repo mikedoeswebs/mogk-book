@@ -55,7 +55,7 @@ export default async function AdminPlayersPage({
         <div className="flex gap-4">
           <Link href="/admin/players/of-the-month" className="text-sm">Player of the Month &rarr;</Link>
           <Link href="/admin/players/of-the-year" className="text-sm">Player of the Year votes &rarr;</Link>
-          <Link href="/admin/players/lapsed" className="text-sm">Lapsed players &rarr;</Link>
+          <Link href="/admin/players/check-ins" className="text-sm">Players to check in with &rarr;</Link>
         </div>
       </div>
 

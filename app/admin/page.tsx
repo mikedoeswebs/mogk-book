@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireAdmin } from '@/lib/auth/require-user';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { formatPence, formatTime } from '@/lib/format';
-import { getLapsedPlayers } from '@/lib/admin/lapsed';
+import { getCheckins } from '@/lib/admin/checkins';
 
 const MONTH_LABELS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -70,7 +70,7 @@ export default async function AdminDashboardPage() {
   const monthIds = monthSessionRows.map((r) => r.id);
   const upcomingIds = upcomingSessionRows.map((r) => r.id);
 
-  const [monthBookings, upcomingBookings, lapsed, waitingCount] = await Promise.all([
+  const [monthBookings, upcomingBookings, checkins, waitingCount] = await Promise.all([
     monthIds.length === 0
       ? Promise.resolve([] as BookingAmount[])
       : supabase.from('bookings')
@@ -87,8 +87,7 @@ export default async function AdminDashboardPage() {
           .in('session_id', upcomingIds)
           .returns<BookingAmount[]>()
           .then((r) => r.data ?? []),
-    // Same defaults as /admin/players/lapsed.
-    getLapsedPlayers(supabase, { months: 6, maxSessions: 2, minWeeksSince: 3 }),
+    getCheckins(supabase, today),
     upcomingIds.length === 0
       ? Promise.resolve(0)
       : supabase.from('waitlist_entries')
@@ -211,10 +210,10 @@ export default async function AdminDashboardPage() {
         </h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Card
-            label="Lapsed players"
-            value={lapsed.length}
-            href="/admin/players/lapsed"
-            highlight={lapsed.length > 0}
+            label="Players to check in with"
+            value={checkins.players.length}
+            href="/admin/players/check-ins"
+            highlight={checkins.players.length > 0}
           />
           <Card label="On waiting lists" value={waitingCount} href="/admin/sessions" />
         </div>
