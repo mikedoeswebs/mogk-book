@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
-import { sendWeeklyDigest } from '@/lib/email/send';
+import { sendAdminCheckinDigest, sendWeeklyDigest } from '@/lib/email/send';
+import { getCheckins } from '@/lib/admin/checkins';
+import { londonToday } from '@/lib/format';
 import type { Parent, Session } from '@/lib/db/types';
 
 export const runtime = 'nodejs';
@@ -19,6 +21,17 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = createSupabaseAdminClient();
+
+  // Admin check-ins digest. Runs before, and independently of, the parent
+  // digest, which skips weeks with no sessions (e.g. the winter break).
+  let checkinDigest: 'sent' | 'skipped' | 'failed';
+  try {
+    const checkins = await getCheckins(supabase, londonToday());
+    checkinDigest = (await sendAdminCheckinDigest({ checkins, siteUrl: getSiteUrl() })) ? 'sent' : 'skipped';
+  } catch (err) {
+    console.error('[cron/weekly] check-ins digest failed', err);
+    checkinDigest = 'failed';
+  }
 
   const today = new Date();
   const todayISO = today.toISOString().slice(0, 10);
@@ -60,6 +73,7 @@ export async function GET(request: NextRequest) {
       sessions: upcoming.length,
       sent: 0,
       failed: 0,
+      checkinDigest,
     });
   }
 
@@ -85,5 +99,6 @@ export async function GET(request: NextRequest) {
     sessions: upcoming.length,
     sent,
     failed,
+    checkinDigest,
   });
 }

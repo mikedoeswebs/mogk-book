@@ -2,6 +2,8 @@ import { sendEmail } from './client';
 import { formatDate, formatTime, formatPence } from '@/lib/format';
 import type { Booking, Session, Parent, Child } from '@/lib/db/types';
 import { sessionGenderLabel } from '@/lib/booking/rules';
+import { SIGNAL_LABEL, type Checkins } from '@/lib/admin/checkins';
+import { draftMessage } from '@/lib/admin/checkin-drafts';
 
 type EmailContext = {
   booking: Booking;
@@ -745,6 +747,76 @@ Club MO/GK`;
     <p>Your session in about an hour: <strong>${escape(when)}</strong></p>
     ${htmlGroups}
     <p><a href="${siteUrl}/admin/sessions">View sessions in admin</a></p>
+  `;
+
+  await Promise.all(recipients.map((to) => send(to, subject, text, html)));
+  return true;
+}
+
+// ---------------- Weekly check-ins digest (admin) ----------------
+//
+// Goes to ADMIN_EMAILS only. The drafts inside are for the admin to copy;
+// nothing is ever sent to parents from here.
+
+export async function sendAdminCheckinDigest(ctx: { checkins: Checkins; siteUrl: string }) {
+  const recipients = getAdminEmails();
+  const { checkins, siteUrl } = ctx;
+  const { players, capacity } = checkins;
+  if (recipients.length === 0) {
+    console.warn('[email] ADMIN_EMAILS not set - skipping check-ins digest');
+    return false;
+  }
+  if (players.length === 0 && capacity.length === 0) return false;
+
+  const link = `${siteUrl}/admin/players/check-ins`;
+  const subject = `Check-ins: ${players.length} player${players.length === 1 ? '' : 's'}${
+    capacity.length ? `, ${capacity.length} session${capacity.length === 1 ? '' : 's'} near capacity` : ''
+  }`;
+
+  const contactLine = (c: Checkins['players'][number]['contacts'][number]) =>
+    `${c.name}, ${c.email}${c.phone ? `, ${c.phone}` : ''}`;
+  const capacityLine = (c: Checkins['capacity'][number]) =>
+    `${formatDate(c.date)} ${formatTime(c.start_time)} ${c.group}: ${c.reason}`;
+
+  const textPlayers = players
+    .map((p) => {
+      const draft = draftMessage(p);
+      return [
+        `${p.name}`,
+        ...p.flags.map((f) => `  ${SIGNAL_LABEL[f.signal]}: ${f.reason}`),
+        `  Last session: ${p.last_session ? formatDate(p.last_session) : 'none'}`,
+        ...p.contacts.map((c) => `  Contact: ${contactLine(c)}`),
+        `  Draft (${draft.subject}):`,
+        draft.body.replace(/^/gm, '    '),
+      ].join('\n');
+    })
+    .join('\n\n');
+
+  const htmlPlayers = players
+    .map((p) => {
+      const draft = draftMessage(p);
+      return `
+        <h3 style="margin-bottom:4px;">${escape(p.name)}</h3>
+        <ul style="margin-top:0;">${p.flags
+          .map((f) => `<li><strong>${escape(SIGNAL_LABEL[f.signal])}.</strong> ${escape(f.reason)}</li>`)
+          .join('')}</ul>
+        <p>Last session: ${p.last_session ? escape(formatDate(p.last_session)) : 'none'}<br>
+        ${p.contacts.map((c) => escape(contactLine(c))).join('<br>')}</p>
+        <p><strong>Draft:</strong> ${escape(draft.subject)}</p>
+        <pre style="white-space:pre-wrap;font-family:inherit;background:#f5f5f5;padding:8px;">${escape(draft.body)}</pre>
+      `;
+    })
+    .join('');
+
+  const text = `${capacity.length ? `Groups near capacity:\n${capacity.map((c) => `- ${capacityLine(c)}`).join('\n')}\n\n` : ''}${
+    players.length ? `Players to check in with:\n\n${textPlayers}\n\n` : ''
+  }Drafts only - nothing has been sent. Mark players contacted or dismissed at ${link}
+
+Club MO/GK`;
+  const html = `
+    ${capacity.length ? `<h2>Groups near capacity</h2><ul>${capacity.map((c) => `<li>${escape(capacityLine(c))}</li>`).join('')}</ul>` : ''}
+    ${players.length ? `<h2>Players to check in with</h2>${htmlPlayers}` : ''}
+    <p>Drafts only - nothing has been sent. <a href="${link}">Mark players contacted or dismissed</a>.</p>
   `;
 
   await Promise.all(recipients.map((to) => send(to, subject, text, html)));
