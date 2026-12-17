@@ -75,5 +75,10 @@ export async function GET() {
 
 function csv(s: string): string {
   if (s == null) return '';
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  // Parents type names and notes, so neutralise anything Excel/Sheets would
+  // run as a formula. Plain phone numbers like "+44 7700 900123" are left alone.
+  if (/^[=@\t\r]/.test(s) || (/^[+-]/.test(s) && !/^[+-][\d\s()-]*$/.test(s))) {
+    s = `'${s}`;
+  }
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }

@@ -5,7 +5,10 @@ import { isAdminEmail } from '@/lib/auth/require-user';
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
-  const next = searchParams.get('next') ?? '/dashboard';
+  // Only same-site paths: "/x" but not "//host", "/\host", "@host" or ".host",
+  // which would turn `${origin}${next}` into an off-site URL.
+  const rawNext = searchParams.get('next');
+  const next = rawNext && /^\/(?![/\\])/.test(rawNext) ? rawNext : '/dashboard';
 
   if (!code) {
     return NextResponse.redirect(`${origin}/login?error=missing-code`);

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { cronUnauthorized } from '@/lib/cron/auth';
 import { sendReminder, sendTrialFollowUp, sendUpcomingSessionPrompt } from '@/lib/email/send';
 import type { Booking, Session, Parent, Child } from '@/lib/db/types';
 
@@ -8,13 +9,8 @@ export const runtime = 'nodejs';
 type Supabase = ReturnType<typeof createSupabaseAdminClient>;
 
 export async function GET(request: NextRequest) {
-  const expected = process.env.CRON_SECRET;
-  if (expected) {
-    const auth = request.headers.get('authorization');
-    if (auth !== `Bearer ${expected}`) {
-      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    }
-  }
+  const denied = cronUnauthorized(request);
+  if (denied) return denied;
 
   const supabase = createSupabaseAdminClient();
   const now = Date.now();
